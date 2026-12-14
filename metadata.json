@@ -1,0 +1,6 @@
+{
+  "name": "TalentMatch AI",
+  "description": "Resume Screener and Skill Gap Analyzer helping recruiters evaluate candidates and students identify missing skills for target roles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

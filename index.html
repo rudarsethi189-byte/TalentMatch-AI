@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TalentMatch AI – Resume Screener & Skill Gap Analyzer</title>
+    <meta
+      name="description"
+      content="Find the right talent and discover your career potential. TalentMatch AI helps recruiters compare resumes against job descriptions and helps students identify missing skills."
+    />
+    <meta property="og:title" content="TalentMatch AI – Resume Screener & Skill Gap Analyzer" />
+    <meta
+      property="og:description"
+      content="Resume screening workspace for recruiters and personal skill-gap analyzer for students and job seekers."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = window.localStorage.getItem("talentmatch-theme");
+          if (saved === "dark") {
+            document.documentElement.classList.add("dark");
+            document.documentElement.dataset.theme = "dark";
+          } else {
+            document.documentElement.classList.remove("dark");
+            document.documentElement.dataset.theme = "light";
+          }
+        } catch (e) {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-[#EDE9FE] text-[#0F172A] dark:bg-[#0F172A] dark:text-[#FFFFFF] antialiased transition-colors duration-200 selection:bg-[#7C3AED]/20 selection:text-[#0F172A] dark:selection:bg-[#22D3EE]/25 dark:selection:text-[#FFFFFF]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

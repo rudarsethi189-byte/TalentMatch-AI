@@ -1,0 +1,442 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Master Gate helper: verify user's stored immutable role in /users/{userId}
+    function userHasRole(userId, expectedRole) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.role == expectedRole;
+    }
+
+    function isScoreRange(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'role', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.role is string
+        && (data.role == 'student' || data.role == 'recruiter')
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && request.auth.token.email is string
+        && data.email == request.auth.token.email
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentResume(data, userId, resumeId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'fileName', 'fileSize', 'pageCount',
+          'extractedText', 'storageFileId', 'detectedSkills', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'fileName', 'fileSize', 'pageCount',
+          'extractedText', 'storageFileId', 'detectedSkills', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == resumeId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == userId
+        && data.fileName is string
+        && data.fileName.size() >= 1
+        && data.fileName.size() <= 255
+        && (data.fileSize is int || data.fileSize is float)
+        && data.fileSize > 0
+        && data.fileSize <= 15728640
+        && (data.pageCount is int || data.pageCount is float)
+        && data.pageCount >= 0
+        && data.pageCount <= 500
+        && data.extractedText is string
+        && data.extractedText.size() >= 1
+        && data.extractedText.size() <= 150000
+        && isValidId(data.storageFileId)
+        && data.detectedSkills is list
+        && data.detectedSkills.size() <= 150
+        && (data.detectedSkills.size() == 0 || data.detectedSkills[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentAnalysis(data, userId, analysisId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'resumeId', 'resumeFileName', 'jobTitle', 'jobDescription',
+          'finalMatchScore', 'skillMatchScore', 'textSimilarityScore', 'experienceEducationScore',
+          'analysisResult', 'roadmapChecklist', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'resumeId', 'resumeFileName', 'storageFileId', 'jobTitle', 'jobDescription',
+          'finalMatchScore', 'skillMatchScore', 'textSimilarityScore', 'experienceEducationScore',
+          'analysisResult', 'roadmapChecklist', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == analysisId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == userId
+        && isValidId(data.resumeId)
+        && data.resumeFileName is string
+        && data.resumeFileName.size() >= 1
+        && data.resumeFileName.size() <= 255
+        && (!('storageFileId' in data) || (data.storageFileId is string && data.storageFileId.size() <= 128))
+        && data.jobTitle is string
+        && data.jobTitle.size() >= 1
+        && data.jobTitle.size() <= 160
+        && data.jobDescription is string
+        && data.jobDescription.size() >= 1
+        && data.jobDescription.size() <= 40000
+        && isScoreRange(data.finalMatchScore)
+        && isScoreRange(data.skillMatchScore)
+        && isScoreRange(data.textSimilarityScore)
+        && isScoreRange(data.experienceEducationScore)
+        && data.analysisResult is map
+        && data.roadmapChecklist is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecruiterSession(data, userId, sessionId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'sessionTitle', 'jobDescription', 'jobDescriptionSkills',
+          'redactedCount', 'candidateCount', 'topScore', 'averageScore', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'sessionTitle', 'jobDescription', 'jobDescriptionSkills',
+          'jdBackgroundRequirements', 'redactedCount', 'candidateCount', 'topScore',
+          'averageScore', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == sessionId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == userId
+        && data.sessionTitle is string
+        && data.sessionTitle.size() >= 1
+        && data.sessionTitle.size() <= 160
+        && data.jobDescription is string
+        && data.jobDescription.size() >= 1
+        && data.jobDescription.size() <= 40000
+        && data.jobDescriptionSkills is list
+        && data.jobDescriptionSkills.size() <= 150
+        && (data.jobDescriptionSkills.size() == 0 || data.jobDescriptionSkills[0] is map)
+        && (!('jdBackgroundRequirements' in data) || data.jdBackgroundRequirements is map)
+        && (data.redactedCount is int || data.redactedCount is float)
+        && data.redactedCount >= 0
+        && (data.candidateCount is int || data.candidateCount is float)
+        && data.candidateCount >= 0
+        && data.candidateCount <= 200
+        && isScoreRange(data.topScore)
+        && isScoreRange(data.averageScore)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecruiterCandidate(data, userId, sessionId, candidateId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'sessionId', 'fileName', 'fileSize', 'pageCount',
+          'detectedName', 'storageFileId', 'rank', 'finalMatchScore',
+          'skillMatchScore', 'textSimilarityScore', 'experienceEducationScore',
+          'analysis', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'sessionId', 'fileName', 'fileSize', 'pageCount',
+          'detectedName', 'storageFileId', 'rank', 'finalMatchScore',
+          'skillMatchScore', 'textSimilarityScore', 'experienceEducationScore',
+          'analysis', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == candidateId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == userId
+        && isValidId(data.sessionId)
+        && data.sessionId == sessionId
+        && data.fileName is string
+        && data.fileName.size() >= 1
+        && data.fileName.size() <= 255
+        && (data.fileSize is int || data.fileSize is float)
+        && data.fileSize >= 0
+        && data.fileSize <= 15728640
+        && (data.pageCount is int || data.pageCount is float)
+        && data.pageCount >= 0
+        && data.pageCount <= 500
+        && data.detectedName is string
+        && data.detectedName.size() <= 160
+        && data.storageFileId is string
+        && data.storageFileId.size() <= 128
+        && (data.rank is int || data.rank is float)
+        && data.rank >= 1
+        && data.rank <= 500
+        && isScoreRange(data.finalMatchScore)
+        && isScoreRange(data.skillMatchScore)
+        && isScoreRange(data.textSimilarityScore)
+        && isScoreRange(data.experienceEducationScore)
+        && data.analysis is map
+        && data.createdAt is timestamp;
+    }
+
+    // Owner-only user profiles storing verified identity and immutable role
+    match /users/{userId} {
+      // Strictly owner-only read; block collection-wide list scraping
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      // Account registration: verified Google account creates its own profile with server timestamps
+      allow create: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Profile sync: only displayName, photoURL, and updatedAt may change; role, uid, email, and createdAt are immutable
+      allow update: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+
+      // Prevent users from deleting and recreating their profile to switch roles
+      allow delete: if false;
+
+      // Student Mode: Saved PDF resumes & extracted text/skills
+      match /studentResumes/{resumeId} {
+        allow get: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isOwner(userId)
+          && existing().ownerUid == request.auth.uid
+          && userHasRole(userId, 'student');
+
+        allow list: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isOwner(userId)
+          && userHasRole(userId, 'student');
+
+        allow create: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isOwner(userId)
+          && isValidStudentResume(incoming(), userId, resumeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userHasRole(userId, 'student');
+
+        allow update: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isOwner(userId)
+          && isValidStudentResume(incoming(), userId, resumeId)
+          && userHasRole(userId, 'student')
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().storageFileId == existing().storageFileId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['detectedSkills', 'updatedAt']);
+
+        allow delete: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isOwner(userId)
+          && existing().ownerUid == request.auth.uid
+          && userHasRole(userId, 'student');
+      }
+
+      // Student Mode: Saved skill-gap analysis reports & personalised learning roadmaps
+      match /studentAnalyses/{analysisId} {
+        allow get: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && existing().ownerUid == request.auth.uid
+          && userHasRole(userId, 'student');
+
+        allow list: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isOwner(userId)
+          && userHasRole(userId, 'student');
+
+        allow create: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && isValidStudentAnalysis(incoming(), userId, analysisId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userHasRole(userId, 'student');
+
+        // Checklist progress updates only; analysis scores and report payload are immutable
+        allow update: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && isValidStudentAnalysis(incoming(), userId, analysisId)
+          && userHasRole(userId, 'student')
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().resumeId == existing().resumeId
+          && incoming().finalMatchScore == existing().finalMatchScore
+          && incoming().skillMatchScore == existing().skillMatchScore
+          && incoming().textSimilarityScore == existing().textSimilarityScore
+          && incoming().experienceEducationScore == existing().experienceEducationScore
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['roadmapChecklist', 'updatedAt']);
+
+        allow delete: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && existing().ownerUid == request.auth.uid
+          && userHasRole(userId, 'student');
+      }
+
+      // Recruiter Mode: Saved screening sessions & job descriptions
+      match /recruiterSessions/{sessionId} {
+        allow get: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && existing().ownerUid == request.auth.uid
+          && userHasRole(userId, 'recruiter');
+
+        allow list: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isOwner(userId)
+          && userHasRole(userId, 'recruiter');
+
+        allow create: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidRecruiterSession(incoming(), userId, sessionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userHasRole(userId, 'recruiter');
+
+        allow update: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidRecruiterSession(incoming(), userId, sessionId)
+          && userHasRole(userId, 'recruiter')
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['sessionTitle', 'updatedAt']);
+
+        allow delete: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && existing().ownerUid == request.auth.uid
+          && userHasRole(userId, 'recruiter');
+
+        // Recruiter Mode: Individual candidate analyses scoped to the screening session
+        match /candidates/{candidateId} {
+          allow get: if isSignedIn()
+            && isVerifiedEmail()
+            && isValidId(userId)
+            && isValidId(sessionId)
+            && isValidId(candidateId)
+            && isOwner(userId)
+            && existing().ownerUid == request.auth.uid
+            && userHasRole(userId, 'recruiter');
+
+          allow list: if isSignedIn()
+            && isVerifiedEmail()
+            && isValidId(userId)
+            && isValidId(sessionId)
+            && isOwner(userId)
+            && userHasRole(userId, 'recruiter');
+
+          allow create: if isSignedIn()
+            && isVerifiedEmail()
+            && isValidId(userId)
+            && isValidId(sessionId)
+            && isValidId(candidateId)
+            && isOwner(userId)
+            && isValidRecruiterCandidate(incoming(), userId, sessionId, candidateId)
+            && incoming().createdAt == request.time
+            && userHasRole(userId, 'recruiter')
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/recruiterSessions/$(sessionId));
+
+          allow update: if false;
+
+          allow delete: if isSignedIn()
+            && isVerifiedEmail()
+            && isValidId(userId)
+            && isValidId(sessionId)
+            && isValidId(candidateId)
+            && isOwner(userId)
+            && existing().ownerUid == request.auth.uid
+            && userHasRole(userId, 'recruiter');
+        }
+      }
+    }
+  }
+}

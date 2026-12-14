@@ -1,0 +1,441 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated TalentMatch AI account profile storing the user's verified identity and immutable workspace role.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID matching the document ID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "recruiter"],
+          "description": "Workspace role chosen during registration."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User display name from Google profile or onboarding."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Google account email address."
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional Google profile avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile sync."
+        }
+      },
+      "required": ["uid", "role", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "StudentResume": {
+      "title": "StudentResume",
+      "description": "Saved student resume metadata, extracted text, detected skills, and backend storage file identifier.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Resume document identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID of the student owner."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Original PDF filename."
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "PDF file size in bytes."
+        },
+        "pageCount": {
+          "type": "number",
+          "description": "Number of pages extracted from the PDF."
+        },
+        "extractedText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150000,
+          "description": "Readable plain text extracted from the student PDF."
+        },
+        "storageFileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UUID referencing the secured PDF file in backend storage."
+        },
+        "detectedSkills": {
+          "type": "array",
+          "description": "Categorized skills detected from this resume."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the resume was uploaded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the resume metadata or extracted skills were last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "fileName",
+        "fileSize",
+        "pageCount",
+        "extractedText",
+        "storageFileId",
+        "detectedSkills",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentAnalysis": {
+      "title": "StudentAnalysis",
+      "description": "Saved student skill-gap analysis report, weighted match breakdown, personalised 3-stage learning roadmap, and task checklist state.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Analysis report document identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID of the student owner."
+        },
+        "resumeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Associated StudentResume document identifier."
+        },
+        "resumeFileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Display filename of the analyzed PDF resume."
+        },
+        "storageFileId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "description": "Optional backend PDF storage file UUID."
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Target role title derived from the job description."
+        },
+        "jobDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40000,
+          "description": "Target job description text used in the analysis."
+        },
+        "finalMatchScore": {
+          "type": "number",
+          "description": "Weighted final match score (0-100)."
+        },
+        "skillMatchScore": {
+          "type": "number",
+          "description": "Skill match score (0-100)."
+        },
+        "textSimilarityScore": {
+          "type": "number",
+          "description": "TF-IDF text similarity score (0-100)."
+        },
+        "experienceEducationScore": {
+          "type": "number",
+          "description": "Experience and education fit score (0-100)."
+        },
+        "analysisResult": {
+          "type": "object",
+          "description": "Full structured StudentSkillAnalysisResponse payload including skill-gap details and roadmap."
+        },
+        "roadmapChecklist": {
+          "type": "object",
+          "description": "Map of roadmap checklist task IDs to completion boolean state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the analysis was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when checklist progress was last saved."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "resumeId",
+        "resumeFileName",
+        "jobTitle",
+        "jobDescription",
+        "finalMatchScore",
+        "skillMatchScore",
+        "textSimilarityScore",
+        "experienceEducationScore",
+        "analysisResult",
+        "roadmapChecklist",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecruiterSession": {
+      "title": "RecruiterSession",
+      "description": "Saved recruiter screening session containing the job description, extracted JD skills, and aggregate session metrics.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Screening session document identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID of the recruiter owner."
+        },
+        "sessionTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Session display title derived from the job description."
+        },
+        "jobDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40000,
+          "description": "Full job description text used for this screening batch."
+        },
+        "jobDescriptionSkills": {
+          "type": "array",
+          "description": "Categorized required skills extracted from the job description."
+        },
+        "jdBackgroundRequirements": {
+          "type": "object",
+          "description": "Structured experience and education requirements extracted from the job description."
+        },
+        "redactedCount": {
+          "type": "number",
+          "description": "Count of PII identifiers masked prior to AI processing."
+        },
+        "candidateCount": {
+          "type": "number",
+          "description": "Number of candidates evaluated in this screening session."
+        },
+        "topScore": {
+          "type": "number",
+          "description": "Highest final match score achieved in the session (0-100)."
+        },
+        "averageScore": {
+          "type": "number",
+          "description": "Average final match score across scored candidates (0-100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the screening session was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update to this screening session."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "sessionTitle",
+        "jobDescription",
+        "jobDescriptionSkills",
+        "redactedCount",
+        "candidateCount",
+        "topScore",
+        "averageScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecruiterCandidate": {
+      "title": "RecruiterCandidate",
+      "description": "Saved candidate evaluation record belonging to a recruiter screening session, storing scores, skills, strengths, review gaps, and PDF file reference.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Candidate document identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID of the recruiter owner."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent RecruiterSession document identifier."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Candidate resume PDF filename."
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "Candidate PDF file size in bytes."
+        },
+        "pageCount": {
+          "type": "number",
+          "description": "Extracted PDF page count."
+        },
+        "detectedName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Candidate name detected locally from resume header, or empty string."
+        },
+        "storageFileId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "description": "UUID referencing the candidate PDF file in secure backend storage."
+        },
+        "rank": {
+          "type": "number",
+          "description": "1-based ranking within the screening session."
+        },
+        "finalMatchScore": {
+          "type": "number",
+          "description": "Weighted final match score (0-100)."
+        },
+        "skillMatchScore": {
+          "type": "number",
+          "description": "Skill match component score (0-100)."
+        },
+        "textSimilarityScore": {
+          "type": "number",
+          "description": "TF-IDF text similarity score (0-100)."
+        },
+        "experienceEducationScore": {
+          "type": "number",
+          "description": "Experience and education fit score (0-100)."
+        },
+        "analysis": {
+          "type": "object",
+          "description": "Full CandidateSkillAnalysis object including skills, strengths, interview areas, and breakdown."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the candidate analysis was saved."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "sessionId",
+        "fileName",
+        "fileSize",
+        "pageCount",
+        "detectedName",
+        "storageFileId",
+        "rank",
+        "finalMatchScore",
+        "skillMatchScore",
+        "textSimilarityScore",
+        "experienceEducationScore",
+        "analysis",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only user profile documents holding verified account metadata and immutable student or recruiter role."
+    },
+    "/users/{userId}/studentResumes/{resumeId}": {
+      "schema": {
+        "$ref": "#/entities/StudentResume"
+      },
+      "description": "Student-only saved PDF resume metadata, extracted text, detected skills, and backend storage file reference."
+    },
+    "/users/{userId}/studentAnalyses/{analysisId}": {
+      "schema": {
+        "$ref": "#/entities/StudentAnalysis"
+      },
+      "description": "Student-only saved skill-gap analyses, weighted match score breakdowns, and 3-stage learning roadmaps."
+    },
+    "/users/{userId}/recruiterSessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/RecruiterSession"
+      },
+      "description": "Recruiter-only saved screening sessions with job descriptions and aggregate score metrics."
+    },
+    "/users/{userId}/recruiterSessions/{sessionId}/candidates/{candidateId}": {
+      "schema": {
+        "$ref": "#/entities/RecruiterCandidate"
+      },
+      "description": "Recruiter-only saved candidate analyses, scores, rankings, and resume file references scoped to a screening session."
+    }
+  }
+}
