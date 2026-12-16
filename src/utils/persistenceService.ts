@@ -151,6 +151,12 @@ export async function downloadProtectedPdf(
   fileName: string,
   token: string
 ): Promise<void> {
+  if (!storageFileId || storageFileId.startsWith("textonly-")) {
+    throw new Error(
+      "This resume was saved with extracted text and analysis results (without storing the raw PDF binary). You can still reopen it or export the full PDF report."
+    );
+  }
+
   const encodedId = encodeURIComponent(storageFileId);
   const encodedName = encodeURIComponent(fileName || "resume.pdf");
   const response = await fetch(`/api/files/${encodedId}?filename=${encodedName}`, {
@@ -162,6 +168,11 @@ export async function downloadProtectedPdf(
 
   if (!response.ok) {
     const errPayload = (await response.json().catch(() => ({}))) as { error?: string };
+    if (response.status === 404) {
+      throw new Error(
+        "The original PDF binary is no longer stored on this serverless instance, but your extracted resume text, skills, and downloadable PDF reports are safely saved in Firestore."
+      );
+    }
     throw new Error(errPayload.error || "Unable to download the saved PDF resume.");
   }
 
@@ -182,7 +193,7 @@ export async function deleteProtectedPdfFile(
   storageFileId: string,
   token: string
 ): Promise<void> {
-  if (!storageFileId) return;
+  if (!storageFileId || storageFileId.startsWith("textonly-")) return;
   const response = await fetch(`/api/files/${encodeURIComponent(storageFileId)}`, {
     method: "DELETE",
     headers: {
@@ -200,7 +211,10 @@ export async function batchDeleteProtectedPdfFiles(
   token: string
 ): Promise<void> {
   const validIds = storageFileIds.filter(
-    (id) => typeof id === "string" && id.trim().length > 0
+    (id) =>
+      typeof id === "string" &&
+      id.trim().length > 0 &&
+      !id.trim().startsWith("textonly-")
   );
   if (validIds.length === 0) return;
 

@@ -292,18 +292,28 @@ export function StudentDashboard({ accessNotice }: StudentDashboardProps) {
     const token = await getIdToken();
     if (!token) return null;
 
-    const uploadedStorage = await uploadProtectedPdf(
-      extractedFile.file,
-      token,
-      "student"
-    );
+    let storageFileId = "";
+    try {
+      const uploadedStorage = await uploadProtectedPdf(
+        extractedFile.file,
+        token,
+        "student"
+      );
+      storageFileId = uploadedStorage.storageFileId;
+    } catch {
+      const fallbackSuffix =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      storageFileId = `textonly-${fallbackSuffix}`;
+    }
 
     const savedRecord = await saveStudentResume(userProfile.uid, {
       fileName: extractedFile.fileName,
       fileSize: extractedFile.fileSize,
       pageCount: extractedFile.pageCount,
       extractedText: extractedFile.extractedText,
-      storageFileId: uploadedStorage.storageFileId,
+      storageFileId,
       detectedSkills: [],
     });
 

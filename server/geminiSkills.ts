@@ -28,8 +28,8 @@ const MODEL_FALLBACK_SEQUENCE: ReadonlyArray<{
   model: string;
   thinkingLevel: ThinkingLevel;
 }> = [
-  { model: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
   { model: "gemini-3.1-flash-lite", thinkingLevel: ThinkingLevel.MINIMAL },
+  { model: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
 ];
 
 const CATEGORY_SET = new Set<string>(SKILL_CATEGORIES);
@@ -110,7 +110,7 @@ function getGeminiClient(): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
-      timeout: 22000,
+      timeout: 16000,
       retryOptions: { attempts: 1 },
       headers: {
         "User-Agent": "aistudio-build",
@@ -244,7 +244,7 @@ async function generateWithFallback(
   for (let i = 0; i < attemptPlan.length; i += 1) {
     const { model, thinkingLevel } = attemptPlan[i];
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 22000);
+    const timer = setTimeout(() => controller.abort(), 16000);
     try {
       const result = await ai.models.generateContent(
         buildRequest(model, thinkingLevel, controller.signal)
