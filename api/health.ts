@@ -1,4 +1,4 @@
-import { handleHealth } from "../server/handlers.ts";
+import { handleHealth } from "../server/publicHandlers.ts";
 import {
   ensureMethod,
   sendJson,

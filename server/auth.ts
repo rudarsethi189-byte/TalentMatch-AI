@@ -1,8 +1,8 @@
 import fs from "fs";
 import path from "path";
-import { createRequire } from "module";
+import { fileURLToPath } from "url";
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
+import { getAuth, type Auth } from "firebase-admin/auth";
 
 export type AppRole = "student" | "recruiter";
 
@@ -16,36 +16,94 @@ interface FirebaseConfigFile {
   firestoreDatabaseId?: string;
 }
 
+let cachedFirebaseConfig: FirebaseConfigFile | null = null;
+let cachedAdminAuth: Auth | null = null;
+
 function loadFirebaseConfig(): FirebaseConfigFile {
-  try {
-    const require = createRequire(import.meta.url);
-    return require("../firebase-applet-config.json") as FirebaseConfigFile;
-  } catch {
-    const candidates = [
-      path.resolve(process.cwd(), "firebase-applet-config.json"),
-      path.resolve(path.dirname(new URL(import.meta.url).pathname), "..", "firebase-applet-config.json"),
-    ];
-    for (const candidate of candidates) {
-      if (fs.existsSync(candidate)) {
-        return JSON.parse(fs.readFileSync(candidate, "utf-8")) as FirebaseConfigFile;
-      }
-    }
-    throw new Error("Missing firebase-applet-config.json configuration file.");
+  if (cachedFirebaseConfig) {
+    return cachedFirebaseConfig;
   }
+
+  const candidatePaths: string[] = [
+    path.resolve(process.cwd(), "firebase-applet-config.json"),
+  ];
+
+  if (typeof import.meta !== "undefined" && typeof import.meta.url === "string") {
+    try {
+      const currentDir = path.dirname(fileURLToPath(import.meta.url));
+      candidatePaths.push(path.resolve(currentDir, "..", "firebase-applet-config.json"));
+    } catch {
+      // Ignore if bundled into CJS where import.meta.url is not a file URL
+    }
+  }
+
+  if (typeof __dirname === "string") {
+    candidatePaths.push(path.resolve(__dirname, "..", "firebase-applet-config.json"));
+  }
+
+  for (const candidate of candidatePaths) {
+    try {
+      if (fs.existsSync(candidate)) {
+        const parsed = JSON.parse(
+          fs.readFileSync(candidate, "utf-8")
+        ) as Partial<FirebaseConfigFile>;
+        if (typeof parsed.projectId === "string" && parsed.projectId.trim()) {
+          cachedFirebaseConfig = {
+            projectId: parsed.projectId.trim(),
+            firestoreDatabaseId:
+              typeof parsed.firestoreDatabaseId === "string"
+                ? parsed.firestoreDatabaseId.trim()
+                : undefined,
+          };
+          return cachedFirebaseConfig;
+        }
+      }
+    } catch {
+      // Continue trying fallback locations
+    }
+  }
+
+  const envProjectId = (
+    process.env.FIREBASE_PROJECT_ID ??
+    process.env.VITE_FIREBASE_PROJECT_ID ??
+    ""
+  ).trim();
+
+  if (envProjectId) {
+    const envDbId = (
+      process.env.FIREBASE_FIRESTORE_DATABASE_ID ??
+      process.env.VITE_FIREBASE_DATABASE_ID ??
+      ""
+    ).trim();
+    cachedFirebaseConfig = {
+      projectId: envProjectId,
+      firestoreDatabaseId: envDbId || undefined,
+    };
+    return cachedFirebaseConfig;
+  }
+
+  throw new Error("Missing firebase-applet-config.json configuration file.");
 }
 
-const firebaseConfig = loadFirebaseConfig();
+function getFirebaseAdminAuth(): { auth: Auth; config: FirebaseConfigFile } {
+  const config = loadFirebaseConfig();
+  if (!cachedAdminAuth) {
+    const app = getApps().length
+      ? getApp()
+      : initializeApp({ projectId: config.projectId });
+    cachedAdminAuth = getAuth(app);
+  }
+  return { auth: cachedAdminAuth, config };
+}
 
-const firebaseAdminApp = getApps().length
-  ? getApp()
-  : initializeApp({ projectId: firebaseConfig.projectId });
-
-const firebaseAdminAuth = getAuth(firebaseAdminApp);
-
-async function fetchVerifiedUserRole(uid: string, idToken: string): Promise<AppRole | null> {
-  const databaseId = firebaseConfig.firestoreDatabaseId || "(default)";
+async function fetchVerifiedUserRole(
+  uid: string,
+  idToken: string,
+  config: FirebaseConfigFile
+): Promise<AppRole | null> {
+  const databaseId = config.firestoreDatabaseId || "(default)";
   const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-    firebaseConfig.projectId
+    config.projectId
   )}/databases/${encodeURIComponent(databaseId)}/documents/users/${encodeURIComponent(uid)}`;
 
   const response = await fetch(endpoint, {
@@ -96,6 +154,8 @@ export async function verifyBearerUser(
     };
   }
 
+  const { auth: firebaseAdminAuth, config } = getFirebaseAdminAuth();
+
   let decoded;
   try {
     decoded = await firebaseAdminAuth.verifyIdToken(idToken);
@@ -118,7 +178,7 @@ export async function verifyBearerUser(
 
   let userRole: AppRole | null = null;
   try {
-    userRole = await fetchVerifiedUserRole(decoded.uid, idToken);
+    userRole = await fetchVerifiedUserRole(decoded.uid, idToken, config);
   } catch (err) {
     console.error(
       "[Auth] fetchVerifiedUserRole failed:",

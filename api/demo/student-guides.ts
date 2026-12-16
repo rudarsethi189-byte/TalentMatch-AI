@@ -1,11 +1,11 @@
-import { handleDemoStudentGuides } from "../../server/handlers.ts";
+import { handleDemoStudentGuides } from "../../server/publicHandlers.ts";
 import {
   ensureMethod,
-  requireVercelAuth,
   sendJson,
   type VercelApiRequest,
   type VercelApiResponse,
 } from "../../server/vercelAdapter.ts";
+import { requireVercelAuth } from "../../server/vercelAuth.ts";
 
 export default async function handler(req: VercelApiRequest, res: VercelApiResponse) {
   if (!ensureMethod(req, res, ["GET"])) return;

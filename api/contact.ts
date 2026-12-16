@@ -1,4 +1,4 @@
-import { handleContact } from "../server/handlers.ts";
+import { handleContact } from "../server/publicHandlers.ts";
 import {
   PayloadTooLargeError,
   ensureMethod,

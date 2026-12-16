@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "http";
-import { verifyBearerUser, type AppRole, type AuthenticatedUser } from "./auth.ts";
-import type { ApiBinaryResponse, ApiJsonResponse } from "./handlers.ts";
+import type { ApiBinaryResponse, ApiJsonResponse } from "./publicHandlers.ts";
 
 export interface VercelApiRequest extends IncomingMessage {
   query?: Record<string, string | string[] | undefined>;
@@ -79,20 +78,11 @@ export function ensureMethod(
   return false;
 }
 
-export async function requireVercelAuth(
-  req: VercelApiRequest,
-  res: VercelApiResponse,
-  requiredRole?: AppRole
-): Promise<AuthenticatedUser | null> {
-  const authResult = await verifyBearerUser(
-    getHeaderValue(req, "authorization"),
-    requiredRole
-  );
-  if (!authResult.ok) {
-    sendJson(res, { status: authResult.status, body: { error: authResult.error } });
-    return null;
+export class PayloadTooLargeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PayloadTooLargeError";
   }
-  return authResult.user;
 }
 
 export async function readJsonBody(
@@ -127,13 +117,6 @@ export async function readJsonBody(
     return JSON.parse(raw);
   } catch {
     return {};
-  }
-}
-
-export class PayloadTooLargeError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "PayloadTooLargeError";
   }
 }
 

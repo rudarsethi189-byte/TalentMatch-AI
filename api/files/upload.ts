@@ -5,11 +5,11 @@ import {
   ensureMethod,
   getHeaderValue,
   readRawBinaryBody,
-  requireVercelAuth,
   sendJson,
   type VercelApiRequest,
   type VercelApiResponse,
 } from "../../server/vercelAdapter.ts";
+import { requireVercelAuth } from "../../server/vercelAuth.ts";
 
 export const config = {
   api: {
