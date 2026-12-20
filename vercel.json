@@ -3,11 +3,14 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/**/*.ts": {
+    "api/skills/*.ts": {
+      "maxDuration": 60,
       "includeFiles": "firebase-applet-config.json"
     },
-    "api/skills/**/*.ts": {
-      "maxDuration": 60,
+    "api/demo/*.ts": {
+      "includeFiles": "firebase-applet-config.json"
+    },
+    "api/files/*.ts": {
       "includeFiles": "firebase-applet-config.json"
     }
   },
